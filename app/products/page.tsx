@@ -1,65 +1,108 @@
 'use client'
 
-import { useState, useMemo } from 'react'
+import { useState, useMemo, useEffect } from 'react'
 import { motion } from 'framer-motion'
 import { Header } from '@/components/header'
 import { Footer } from '@/components/footer'
 import { ProductCard } from '@/components/product-card'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
-import { mockProducts, categories } from '@/lib/mock-products'
+// import { mockProducts, categories } from '@/lib/mock-products'
 import { ChevronDown, Search, Sliders } from 'lucide-react'
 
 export default function ProductsPage() {
   const [selectedCategory, setSelectedCategory] = useState<string>('')
   const [priceRange, setPriceRange] = useState([0, 2000])
-  const [minRating, setMinRating] = useState(0)
+  
   const [searchQuery, setSearchQuery] = useState('')
-  const [sortBy, setSortBy] = useState<'featured' | 'price-low' | 'price-high' | 'rating'>('featured')
+  const [sortBy, setSortBy] = useState<'featured' | 'price-low' | 'price-high'>('featured')
   const [showFilters, setShowFilters] = useState(false)
 
-  const filteredProducts = useMemo(() => {
-    let products = mockProducts
+  const [products, setProducts] = useState<any[]>([])
 
-    // Filter by search query
-    if (searchQuery) {
-      const q = searchQuery.toLowerCase()
-      products = products.filter(p =>
+const categories = [
+  ...new Set(products.map((p) => p.category))
+]
+
+useEffect(() => {
+  const fetchProducts = async () => {
+    try {
+      const response = await fetch(
+        `${process.env.NEXT_PUBLIC_API_URL}/products`
+      )
+
+      const data = await response.json()
+
+      setProducts(data)
+    } catch (error) {
+      console.error('Error fetching products:', error)
+    }
+  }
+
+  fetchProducts()
+}, [])
+
+
+
+  const filteredProducts = useMemo(() => {
+  let filtered = [...products]
+
+  // Filter by search query
+  if (searchQuery) {
+    const q = searchQuery.toLowerCase()
+
+    filtered = filtered.filter(
+      (p) =>
         p.name.toLowerCase().includes(q) ||
         p.description.toLowerCase().includes(q) ||
         p.category.toLowerCase().includes(q)
+    )
+  }
+
+  // Filter by category
+  if (selectedCategory) {
+    filtered = filtered.filter(
+      (p) => p.category === selectedCategory
+    )
+  }
+
+  // Filter by price range
+  filtered = filtered.filter(
+    (p) =>
+      p.price >= priceRange[0] &&
+      p.price <= priceRange[1]
+  )
+
+  // Sort
+  switch (sortBy) {
+    case 'price-low':
+      filtered = [...filtered].sort(
+        (a, b) => a.price - b.price
       )
-    }
+      break
 
-    // Filter by category
-    if (selectedCategory) {
-      products = products.filter(p => p.category === selectedCategory)
-    }
+    case 'price-high':
+      filtered = [...filtered].sort(
+        (a, b) => b.price - a.price
+      )
+      break
 
-    // Filter by price range
-    products = products.filter(p => p.price >= priceRange[0] && p.price <= priceRange[1])
+    default:
+      break
+  }
 
-    // Filter by rating
-    products = products.filter(p => p.rating >= minRating)
+  return filtered
+}, [
+  products,
+  selectedCategory,
+  priceRange,
+  searchQuery,
+  sortBy
+])
 
-    // Sort
-    switch (sortBy) {
-      case 'price-low':
-        products = [...products].sort((a, b) => a.price - b.price)
-        break
-      case 'price-high':
-        products = [...products].sort((a, b) => b.price - a.price)
-        break
-      case 'rating':
-        products = [...products].sort((a, b) => b.rating - a.rating)
-        break
-      default:
-        // featured (original order)
-        break
-    }
 
-    return products
-  }, [selectedCategory, priceRange, minRating, searchQuery, sortBy])
+
+
 
   return (
     <div className="flex flex-col min-h-screen">
@@ -94,7 +137,7 @@ export default function ProductsPage() {
                 animate={{ opacity: 1, x: 0 }}
                 transition={{ duration: 0.5 }}
                 className="space-y-6 sticky top-24"
-              >
+              ></motion.div> 
                 {/* Search in Filters */}
                 <div>
                   <h3 className="font-semibold text-foreground mb-3 flex items-center space-x-2">
@@ -108,6 +151,7 @@ export default function ProductsPage() {
                     className="rounded-lg"
                   />
                 </div>
+                </div>
 
                 {/* Categories */}
                 <div className="border-t border-border/40 pt-6">
@@ -120,9 +164,9 @@ export default function ProductsPage() {
                     >
                       All Categories
                     </Button>
-                    {categories.map(category => (
+                    {categories.map((category, index) => (
                       <Button
-                        key={category}
+                        key={`${category}-${index}`}
                         variant={selectedCategory === category ? 'default' : 'ghost'}
                         className="w-full justify-start rounded-lg"
                         onClick={() => setSelectedCategory(category)}
@@ -166,25 +210,6 @@ export default function ProductsPage() {
                   </div>
                 </div>
 
-                {/* Rating Filter */}
-                <div className="border-t border-border/40 pt-6">
-                  <h3 className="font-semibold text-foreground mb-3">Min Rating</h3>
-                  <div className="space-y-2">
-                    {[0, 4, 4.5, 5].map(rating => (
-                      <Button
-                        key={rating}
-                        variant={minRating === rating ? 'default' : 'ghost'}
-                        className="w-full justify-start rounded-lg"
-                        onClick={() => setMinRating(rating)}
-                      >
-                        {rating === 0 ? 'All Ratings' : `${rating}+ Stars`}
-                      </Button>
-                    ))}
-                  </div>
-                </div>
-              </motion.div>
-            </div>
-
             {/* Products Grid */}
             <div className="lg:col-span-3">
               {/* Toolbar */}
@@ -209,7 +234,6 @@ export default function ProductsPage() {
                       <option value="featured">Featured</option>
                       <option value="price-low">Price: Low to High</option>
                       <option value="price-high">Price: High to Low</option>
-                      <option value="rating">Highest Rated</option>
                     </select>
                     <ChevronDown className="absolute right-3 top-1/2 transform -translate-y-1/2 w-4 h-4 text-foreground/60 pointer-events-none" />
                   </div>
@@ -251,7 +275,6 @@ export default function ProductsPage() {
                     onClick={() => {
                       setSelectedCategory('')
                       setPriceRange([0, 2000])
-                      setMinRating(0)
                       setSearchQuery('')
                     }}
                   >

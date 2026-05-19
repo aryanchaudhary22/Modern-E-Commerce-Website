@@ -54,7 +54,7 @@ export function ProductCard({ product, index = 0 }: ProductCardProps) {
               </div>
             )}
             {/* Stock Status */}
-            {!product.inStock && (
+            {product.stock <= 0 && (
               <div className="absolute inset-0 bg-black/40 flex items-center justify-center">
                 <span className="text-white font-semibold">Out of Stock</span>
               </div>
